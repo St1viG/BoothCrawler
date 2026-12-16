@@ -113,10 +113,14 @@ func newApp(ctx context.Context, config api.Config, st *store.Store, opts option
 	kick := make(chan struct{}, 1)
 	feed := game.NewFeed(game.FeedDeps{Venue: places, Names: registry, Status: saved.Game.Status}, saved.Feed)
 	publisher := feed.Wrap(&savingPublisher{ClockPublisher: hub, changed: changes.Changed, kick: kick})
+	var clockOptions []game.ClockOption
+	if config.Online() {
+		clockOptions = append(clockOptions, game.ResetOnTheClock())
+	}
 	clock := game.NewClock(game.RoundDeps{
 		Codes: codes, Venue: places, Names: registry, Settings: settings,
 		Questions: library, Publisher: publisher,
-	}, publisher, saved)
+	}, publisher, saved, clockOptions...)
 	rounds := clock.Rounds()
 
 	tablets := qr.NewTablets(saved.POIs, places, rounds)

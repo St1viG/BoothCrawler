@@ -133,6 +133,47 @@ describe('the mock in the online demo', () => {
     mock.control.dispose()
   })
 
+  it('resets the flags on the clock, every 2 hours from midnight UTC, whenever the page opened', async () => {
+    vi.useFakeTimers()
+    const storage = createMemoryStorage()
+    const at = (hours: number, minutes = 0) => Date.UTC(2026, 11, 16, hours, minutes)
+    const nextReset = async (mock: ReturnType<typeof createMockBackend>) => {
+      const request = mock.api.me()
+      await vi.advanceTimersByTimeAsync(1)
+      return (await request).game.nextFlagResetAt
+    }
+    const open = async (time: number, online = true) => {
+      vi.setSystemTime(time)
+      const mock = createMockBackend({ getToken: () => token, latencyMs: 0, bots: false, online, storage })
+      if (token === null) {
+        const request = mock.api.register({ username: 'Visitor', code: '', email: '', consent: false })
+        await vi.advanceTimersByTimeAsync(1)
+        token = (await request).token
+      }
+      return mock
+    }
+    let token: string | null = null
+    try {
+      const first = await open(at(10, 30))
+      expect(await nextReset(first)).toBe(at(12))
+      first.control.dispose()
+
+      // Opening the page again does not move it.
+      const second = await open(at(11, 15))
+      expect(await nextReset(second)).toBe(at(12))
+      await vi.advanceTimersByTimeAsync(at(12) - at(11, 15))
+      expect(await nextReset(second)).toBe(at(14))
+      second.control.dispose()
+
+      // The venue's mock counts a full interval from when it opened, as the venue server does.
+      const venue = await open(at(12, 30), false)
+      expect(await nextReset(venue)).toBe(at(14, 30))
+      venue.control.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('refuses a tap at the venue, as the server does', async () => {
     const mock = createMockBackend({ getToken: () => null, latencyMs: 0, bots: false })
     await expect(mock.api.fight('pycharm-hall')).rejects.toBeInstanceOf(ApiError)

@@ -34,7 +34,7 @@
 
 ## Resets, pause and time of peace
 
-- All flags reset every 2 hours, leaving every flag uncaptured. The reset also clears every fight cooldown. Player points are kept. The reset runs on its own clock, and the interval is set in the admin panel. The clock starts a full interval again when the game is resumed or reopened, and on "reset map".
+- All flags reset every 2 hours, leaving every flag uncaptured. The reset also clears every fight cooldown. Player points are kept. The reset runs on its own clock, and the interval is set in the admin panel. The clock starts a full interval again when the game is resumed or reopened, and on "reset map". In the online demo the reset is on the clock instead: at every multiple of the interval from midnight UTC, whatever happened in between.
 - Admins can pause the game. While it is paused, no fights start and no passive points are earned. When the game resumes, everything is reset: all flags are removed and all cooldowns are cleared. Points earned until then are kept.
 - A time of peace, such as overnight or after closing, is the same thing as a pause. Admins (the "DungeonMaster") can pause by hand or schedule a time of peace in advance.
 - Resuming by hand during a time of peace ends it early: the game runs, and no time of peace applies before the one skipped was to end. A pause by hand lasts until an admin resumes, even past a time of peace.

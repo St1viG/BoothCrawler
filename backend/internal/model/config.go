@@ -162,12 +162,13 @@ func DefaultConfig() Config {
 
 // OnlineConfig is the settings of a new online demo, which a visitor plays for a
 // few minutes, mostly alone: DefaultConfig with a short join window and cooldown,
-// and flags that stay a day so that the next visitor finds them held.
+// and flags that reset every 2 hours. The online server puts the resets on the
+// clock (game.ResetOnTheClock), so they come at every even hour UTC.
 func OnlineConfig() Config {
 	config := DefaultConfig()
 	config.Rounds.JoinWindowMs = ToMillis(5 * time.Second)
 	config.Rounds.CooldownMs = ToMillis(time.Minute)
-	config.Rounds.FlagResetIntervalMs = ToMillis(24 * time.Hour)
+	config.Rounds.FlagResetIntervalMs = ToMillis(2 * time.Hour)
 	return config
 }
 

@@ -269,8 +269,17 @@ export function createMockBackend(options: MockOptions): MockBackend {
       nextPeaceAt: null,
       endsAt: null,
       fightsBlockedAt: null,
-      nextFlagResetAt: now() + rounds.flagResetIntervalMs,
+      nextFlagResetAt: resetAfter(now()),
     }
+  }
+
+  /**
+   * When the flags reset next after `at`: a full interval later or, in the online demo, the next
+   * multiple of the interval, as the online server does. Every 2 hours from midnight UTC, then.
+   */
+  function resetAfter(at: number): number {
+    const every = rounds.flagResetIntervalMs
+    return online ? Math.floor(at / every) * every + every : at + every
   }
 
   // ---- storage ----------------------------------------------------------------
@@ -285,6 +294,14 @@ export function createMockBackend(options: MockOptions): MockBackend {
         // A spot may have been renamed or removed since this was saved.
         for (const bySpot of [player.holds, player.cooldowns]) {
           for (const poiId of Object.keys(bySpot)) if (!MOCK_POIS.some((poi) => poi.id === poiId)) delete bySpot[poiId]
+        }
+        if (online) {
+          // The flags reset on the clock while the page was closed.
+          const lastReset = resetAfter(now()) - rounds.flagResetIntervalMs
+          for (const [poiId, hold] of Object.entries(player.holds)) if (hold.capturedAt < lastReset) delete player.holds[poiId]
+          for (const [poiId, endsAt] of Object.entries(player.cooldowns)) {
+            if (endsAt - rounds.cooldownMs < lastReset) delete player.cooldowns[poiId]
+          }
         }
         for (const [poiId, hold] of Object.entries(player.holds)) {
           holders.set(poiId, { playerId: player.id, username: player.username, ...hold })
@@ -1247,7 +1264,38 @@ export function createMockBackend(options: MockOptions): MockBackend {
     }, ms)
   }
 
+  /** Removes every flag and cooldown, after paying what the flags earned, as the reset and "reset map" do. */
+  function clearMap(kind: 'flag_reset' | 'reset_map', nextReset = resetAfter(now())) {
+    payPassive()
+    for (const run of [...runs.values()]) endRun(run, 'cancelled', undefined, kind === 'flag_reset' ? 'flag_reset' : 'map_reset')
+    holders.clear()
+    for (const player of players) {
+      player.holds = {}
+      player.cooldowns = {}
+    }
+    save()
+    game = { ...game, nextFlagResetAt: nextReset }
+    pushFeed('flags_reset', 'All flags were reset')
+    emitAll('game.reset', { kind })
+    refreshDisplays()
+    for (const player of players) emitSnapshot(player.id)
+  }
+
+  /** In the online demo, the flags reset on the clock while the page is open, as on the server. */
+  function scheduleFlagReset(due = resetAfter(now())) {
+    if (!online) return
+    // The next one counts from the one due, not from now: a timer can fire a moment early.
+    later(
+      () => {
+        if (game.status === 'running') clearMap('flag_reset', resetAfter(due))
+        scheduleFlagReset(resetAfter(due))
+      },
+      Math.max(0, due - now()),
+    )
+  }
+
   load()
+  scheduleFlagReset()
   const payer = setInterval(payPassive, PAY_EVERY_MS)
   const ready = options.player
   if (ready && !players.some((player) => player.token === ready.token)) addPlayer(ready.username, ready.token)
@@ -1289,19 +1337,7 @@ export function createMockBackend(options: MockOptions): MockBackend {
       refreshDisplays()
     },
     resetMap() {
-      payPassive()
-      for (const run of [...runs.values()]) endRun(run, 'cancelled', undefined, 'map_reset')
-      holders.clear()
-      for (const player of players) {
-        player.holds = {}
-        player.cooldowns = {}
-      }
-      save()
-      game = { ...game, nextFlagResetAt: now() + rounds.flagResetIntervalMs }
-      pushFeed('flags_reset', 'All flags were reset')
-      emitAll('game.reset', { kind: 'reset_map' })
-      refreshDisplays()
-      for (const player of players) emitSnapshot(player.id)
+      clearMap('reset_map')
     },
     wipe() {
       for (const run of [...runs.values()]) endRun(run, 'cancelled', undefined, 'wipe')

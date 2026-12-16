@@ -38,7 +38,8 @@ type ClockPublisher interface {
 // the game, by hand or by the schedule in the settings, resets the flags and pays
 // their passive points. It is the Gate of its rounds, and safe for concurrent use.
 //
-//   - The flag reset counts a full interval again after a resume or "reset map".
+//   - The flag reset counts a full interval again after a resume or "reset map",
+//     unless it is on the clock (ResetOnTheClock).
 //   - Resuming during a time of peace skips it, up to when it was to end.
 //   - The game ends at its scheduled end only, and runs again, with scores and
 //     flags kept, if the end is moved later or removed.
@@ -49,6 +50,8 @@ type Clock struct {
 	rounds    *Rounds
 	settings  Settings
 	publisher ClockPublisher
+	// onTheClock is set by ResetOnTheClock.
+	onTheClock bool
 
 	// op is held while the game changes, which includes calls to the rounds.
 	op     sync.Mutex
@@ -61,19 +64,30 @@ type Clock struct {
 	state clockState
 }
 
+// ClockOption changes how a Clock runs.
+type ClockOption func(*Clock)
+
+// ResetOnTheClock puts the flag resets on fixed instants, the multiples of the
+// interval (clockSettings.resetAfter), instead of a full interval after the game
+// started, resumed or had its map reset. The online demo uses it, so that every
+// visitor sees the same reset whenever they come.
+func ResetOnTheClock() ClockOption {
+	return func(c *Clock) { c.onTheClock = true }
+}
+
 // NewClock returns the clock of a saved game, with its rounds. The zero State is
 // a new game. The Gate and Publisher of deps are not used: the clock is the one,
 // and publisher the other.
 //
 // Of the saved state, it takes the game, the scores, flags, cooldowns and fights.
 // The time since they were saved earns the flags nothing.
-func NewClock(deps RoundDeps, publisher ClockPublisher, saved model.State) *Clock {
+func NewClock(deps RoundDeps, publisher ClockPublisher, saved model.State, options ...ClockOption) *Clock {
 	now := time.Now()
-	c := &Clock{
-		settings:  deps.Settings,
-		publisher: publisher,
-		state:     restoreClock(saved.Game, readClockSettings(deps.Settings.Config()), now),
+	c := &Clock{settings: deps.Settings, publisher: publisher}
+	for _, option := range options {
+		option(c)
 	}
+	c.state = restoreClock(saved.Game, c.readSettings(), now)
 	ledger := NewLedger(saved.Players, saved.Flags, saved.Cooldowns)
 	ledger.skipPassive(model.ToUnixMs(now))
 	deps.Gate, deps.Publisher = c, publisher
@@ -81,6 +95,13 @@ func NewClock(deps RoundDeps, publisher ClockPublisher, saved model.State) *Cloc
 	// What fell due while the server was down happens now.
 	c.act(nil)
 	return c
+}
+
+// readSettings copies what the clock needs from the current settings.
+func (c *Clock) readSettings() clockSettings {
+	settings := readClockSettings(c.settings.Config())
+	settings.onTheClock = c.onTheClock
+	return settings
 }
 
 // Rounds returns the fights of the game. Cancel and Wipe them through the clock.
@@ -174,7 +195,7 @@ func (c *Clock) ResetMap() model.Game {
 		state := c.state
 		running := state.status == model.GameRunning
 		if running {
-			state.nextReset = now.Add(state.settings.resetEvery)
+			state.nextReset = state.settings.resetAfter(now)
 			c.set(state)
 		}
 		c.clearMap(model.CancelMapReset, model.ResetMap, now, running)
@@ -222,9 +243,9 @@ func (c *Clock) SettingsChanged() model.Game {
 		}
 		state := c.state
 		every := state.settings.resetEvery
-		state.settings = readClockSettings(c.settings.Config())
+		state.settings = c.readSettings()
 		if running && state.settings.resetEvery != every {
-			state.nextReset = now.Add(state.settings.resetEvery)
+			state.nextReset = state.settings.resetAfter(now)
 		}
 		c.set(state)
 		c.advance(now)

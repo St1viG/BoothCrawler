@@ -326,7 +326,9 @@ How the settings in `Config.combat` apply:
 
 The number of players in a round, 5, is a rule and not a setting. `rounds.fightCutoffMs` of 0 turns the cutoff off.
 
-A new online demo (`GAME_MODE=online`, an empty database) starts from `OnlineConfig()` instead: the same settings with `rounds.joinWindowMs` 5000, `rounds.cooldownMs` 60000 and `rounds.flagResetIntervalMs` 86400000 (a day), since a visitor plays for a few minutes, mostly alone. The admin can change them like any other. A saved config always wins.
+A new online demo (`GAME_MODE=online`, an empty database) starts from `OnlineConfig()` instead: the same settings with `rounds.joinWindowMs` 5000, `rounds.cooldownMs` 60000 and `rounds.flagResetIntervalMs` 7200000 (2 hours), since a visitor plays for a few minutes, mostly alone. The admin can change them like any other. A saved config always wins.
+
+In online mode the flag reset is on the clock: it comes at every multiple of `rounds.flagResetIntervalMs`, counted from midnight UTC for an interval that divides a day (every even hour for 2 hours). Starting, resuming and "reset map" do not move it, and `game.nextFlagResetAt` is the same for every visitor. At the venue it still comes a full interval after the game started, resumed or had its map reset.
 
 ## Not decided yet
 

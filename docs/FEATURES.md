@@ -96,7 +96,8 @@ The game playable from anywhere, as a portfolio piece: the frontend on Vercel, t
   - a Fight, Claim or Steal button on each spot of the Hub and the Dungeons starts the fight (`POST /api/pois/{poiId}/fight`), with the same rules as a scan
   - registration with a name alone, and never an email prompt
   - no scanner anywhere, and the words of every screen say tap instead of scan
-  - the game starts by itself, with short join windows and cooldowns and flags kept a day on a new database
+  - the game starts by itself, with short join windows and cooldowns on a new database
+  - the flags reset on the clock, every 2 hours at each even hour UTC, the same for every visitor and after a reload or a restart (`game.ResetOnTheClock`; the mock does the same when online)
   - a note on the title menu that the game is not an official JetBrains product
 - [x] Save the account with Google (`GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID`), and sign in with it on another device, while the others stay signed in. Only the Google account's id is kept. The server side is checked end to end with a stand-in for Google by `backend/cmd/server/online_test.go`, including a restart. The UI is checked on the mock's stand-in button by `frontend/e2e/online.e2e.ts`. Not yet tried with a real Google client:
   - an offer to save after the first fight, and a card in the Camp

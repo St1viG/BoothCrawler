@@ -22,13 +22,13 @@ type clockWorld struct {
 
 // newClockWorld returns a world with the clock of a saved game. configure, if
 // there is one, changes the settings the clock starts with.
-func newClockWorld(t *testing.T, saved model.State, configure func(*model.Config)) clockWorld {
+func newClockWorld(t *testing.T, saved model.State, configure func(*model.Config), options ...ClockOption) clockWorld {
 	t.Helper()
 	w := newWorld(t)
 	if configure != nil {
 		configure(&w.settings.config)
 	}
-	clock := NewClock(w.rounds.deps, w.wire, saved)
+	clock := NewClock(w.rounds.deps, w.wire, saved, options...)
 	t.Cleanup(clock.Close)
 	w.rounds = clock.Rounds()
 	return clockWorld{w, clock}

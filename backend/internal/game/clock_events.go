@@ -148,7 +148,7 @@ func (c *Clock) reopen(at time.Time) {
 
 func (c *Clock) resetFlags(at time.Time) {
 	state := c.state
-	state.seen, state.nextReset = at, at.Add(state.settings.resetEvery)
+	state.seen, state.nextReset = at, state.settings.resetAfter(at)
 	c.set(state)
 	c.clearMap(model.CancelFlagReset, model.ResetFlags, at, true)
 }

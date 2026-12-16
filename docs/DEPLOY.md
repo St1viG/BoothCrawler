@@ -171,7 +171,7 @@ The server with `GAME_MODE=online` and the frontend with `VITE_GAME_MODE=online`
 - **No scanner.** No button or link leads to it. `/scan?code=` still works, so a printed stone could still be used in person.
 - **A name is enough.** There is no email field, no email prompt after the first fight, and no email card in the Camp. The server stores none.
 - **The game is always on.** The server starts it at boot if it has not started. After a wipe in the admin panel, press Start.
-- **Settings for short visits.** On an empty database the server starts from `OnlineConfig()`: a 5 s join window, a 1 minute cooldown and flags that reset daily. Change them in the admin panel (`/admin` on the Vercel address) like any other setting.
+- **Settings for short visits.** On an empty database the server starts from `OnlineConfig()`: a 5 s join window, a 1 minute cooldown and flags that reset every 2 hours. The reset is on the clock, at every even hour UTC, so a visitor who reloads sees the same countdown. Change the settings in the admin panel (`/admin` on the Vercel address) like any other setting; a new interval also counts from midnight UTC.
 
 ### Google sign-in
 

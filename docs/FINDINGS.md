@@ -875,3 +875,11 @@ The second export of the design (St1viG) changes the layout and shows both drawn
 
 - **Decision:** `@vercel/analytics` is injected only when the build is both production and online (`frontend/src/lib/analytics.ts`). Vercel serves `/_vercel/insights/script.js` only for its own deployments; on Caddy that path falls back to `index.html`, which `nosniff` refuses as a script. The dev server and the e2e suites are not production, so tests never load the script.
 - **Decision:** every event is sent without its query string and hash. A scan link (`/scan?code=`) carries the spot's code, and the booth page takes a link in `?url=`.
+
+## Flag resets on the clock (2026-12-16, online demo)
+
+- **Decision:** with `GAME_MODE=online` the flag reset comes at every multiple of the interval (`game.ResetOnTheClock`, `clockSettings.resetAfter`), not a full interval after the game started. Visitors come and go at any time, so a countdown that depends on when the server booted, or on when an admin pressed "reset map", looks arbitrary. With 2 hours it is every even hour UTC. The venue keeps its full interval from the start, which the existing clock tests check.
+- **Decision:** the online default went from a day to 2 hours (`model.OnlineConfig`). It only seeds a new database: a running server keeps its saved interval until the admin changes it, and the change is then put on the clock.
+- **Gotcha:** `time.Time.Truncate` rounds down to a multiple of the duration since the zero time (midnight UTC, 1 January of year 1), not since the Unix epoch. For an interval that divides a day the two agree; for, say, 5 hours the resets fall on fixed but less round hours.
+- **Gotcha:** the mock made a new game on every page load, so its countdown started again at 2 hours each time, and it never reset the flags. Online it now uses the same instants, resets while the page is open, and drops flags and cooldowns from before the last reset when it loads.
+- **Gotcha:** `TestOnlineGameThroughTheServer` matched questions by prompt alone and failed about one run in three: several questions ask "What does this print?" with different code. It now matches the code too, as `wired_test.go` did.
