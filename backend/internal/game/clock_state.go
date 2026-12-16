@@ -33,6 +33,8 @@ type clockSettings struct {
 	peaces     []timeSpan
 	cutoffFor  time.Duration
 	resetEvery time.Duration
+	// onTheClock puts the flag resets on fixed instants (ResetOnTheClock).
+	onTheClock bool
 	scoring    model.ScoringConfig
 }
 
@@ -60,6 +62,17 @@ func readClockSettings(config model.Config) clockSettings {
 		}
 	}
 	return settings
+}
+
+// resetAfter is when the flags reset next after the instant at: a full interval
+// later or, with resets on the clock, the next multiple of the interval. With an
+// interval that divides a day, such as 2 hours, the multiples count from midnight
+// UTC: 00:00, 02:00, 04:00 and so on.
+func (s clockSettings) resetAfter(at time.Time) time.Time {
+	if s.onTheClock {
+		return at.Truncate(s.resetEvery).Add(s.resetEvery)
+	}
+	return at.Add(s.resetEvery)
 }
 
 // over reports whether the scheduled end has been reached at the instant at.
@@ -90,10 +103,10 @@ func restoreClock(saved model.GameRecord, settings clockSettings, now time.Time)
 }
 
 // run makes the game running from the instant at, with a full interval to the
-// next flag reset.
+// next flag reset, or the next one on the clock.
 func (s *clockState) run(at time.Time) {
 	s.status, s.pauseKind, s.seen = model.GameRunning, "", at
-	s.nextReset = at.Add(s.settings.resetEvery)
+	s.nextReset = s.settings.resetAfter(at)
 	s.nextPay = at.Add(payEvery)
 }
 

@@ -20,6 +20,10 @@ func TestOnlineGameThroughTheServer(t *testing.T) {
 	if status := in.display().Game.Status; status != model.GameRunning {
 		t.Fatalf("a new online game is %q, want running without an admin", status)
 	}
+	// Its flags reset on the clock, at every even hour UTC, whenever it started.
+	if next := in.display().Game.NextFlagResetAt; next == nil || int64(*next)%(2*time.Hour).Milliseconds() != 0 {
+		t.Errorf("the next flag reset is at %v, want an even hour", next)
+	}
 
 	// A new online game starts from the online settings.
 	in.login()
@@ -61,10 +65,14 @@ func TestOnlineGameThroughTheServer(t *testing.T) {
 			time.Sleep(10 * time.Millisecond)
 			continue
 		}
+		// Several questions share a prompt, such as "What does this print?": their
+		// code tells them apart.
+		question := snapshot.Question
 		index := -1
 		for _, candidate := range pool.Questions {
-			if candidate.Prompt == snapshot.Question.Prompt {
-				index = slices.Index(snapshot.Question.Choices, candidate.Answer)
+			if candidate.Prompt == question.Prompt && (candidate.Code == nil) == (question.Code == nil) &&
+				(candidate.Code == nil || *candidate.Code == *question.Code) {
+				index = slices.Index(question.Choices, candidate.Answer)
 			}
 		}
 		if index < 0 {

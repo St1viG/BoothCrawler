@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"BoothBait/internal/model"
@@ -312,4 +313,44 @@ func TestAdminAndPlayersAtOnce(t *testing.T) {
 	}
 	close(done)
 	players.Wait()
+}
+
+// With the resets on the clock, the flags reset at the same instants however the
+// game went: every 2 hours from midnight UTC, where the bubble's time starts.
+func TestFlagResetOnTheClock(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newClockWorld(t, model.State{}, nil, ResetOnTheClock())
+		midnight := time.Now()
+		if !midnight.Equal(midnight.Truncate(24 * time.Hour)) {
+			t.Fatalf("the bubble starts at %v, not at midnight", midnight)
+		}
+		two, four := midnight.Add(2*time.Hour), midnight.Add(4*time.Hour)
+		wantNext := func(what string, game model.Game, want time.Time) {
+			t.Helper()
+			if game.NextFlagResetAt == nil || *game.NextFlagResetAt != model.ToUnixMs(want) {
+				t.Errorf("%s: next reset = %s, want %s", what, show(game.NextFlagResetAt), want.UTC().Format(time.TimeOnly))
+			}
+		}
+
+		w.pass(30 * time.Minute)
+		wantNext("started at 00:30", w.start(), two)
+		w.pass(time.Hour)
+		wantNext("map reset at 01:30", w.clock.ResetMap(), two)
+		w.mustPause()
+		w.pass(10 * time.Minute)
+		wantNext("resumed at 01:40", w.mustResume(), two)
+
+		w.capture("ana", "lib")
+		w.wire.take()
+		w.passUntil(two)
+		if got := resets(w.wire.take()); !slices.Equal(got, []string{"flag_reset"}) || w.holder("lib") != "" {
+			t.Errorf("at 02:00: resets = %v, holder = %q", got, w.holder("lib"))
+		}
+		wantNext("after the reset at 02:00", w.wantStatus(model.GameRunning), four)
+
+		// A changed interval counts from midnight too: the next multiple of 3 hours
+		// after 02:00 is 03:00.
+		w.settings.config.Rounds.FlagResetIntervalMs = model.ToMillis(3 * time.Hour)
+		wantNext("interval changed to 3 hours", w.clock.SettingsChanged(), midnight.Add(3*time.Hour))
+	})
 }
